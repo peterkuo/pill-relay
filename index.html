@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#1f5c4b">
+  <meta name="description" content="Pill Relay — 100% local macro medication visual cards, bilingual caregiver SOP sheets, .ics alarms and low-density QR check-off relay.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Pill Relay — Visual Medication SOP Card & QR Handoff">
+  <meta property="og:description" content="Snap pills or syringe markings locally (auto-crops personal info), export bilingual care SOP cards & .ics alarms, and sync check-offs via low-density QR.">
+  <title>Pill Relay</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./qr.js"></script>
+  <script defer src="./qr-decode.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-row">
+        <strong class="brand-name" data-text="appName">Pill Relay</strong>
+        <small class="release" dir="ltr"><span id="version"></span> · Beta by TaiOne</small>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="status-strip" aria-label="Daily progress">
+      <div class="progress-block">
+        <div class="progress-nums">
+          <span id="todayDate" dir="ltr"></span>
+          <span class="dot">·</span>
+          <span id="progressText" dir="ltr">0 / 0</span>
+        </div>
+        <div class="progress-track" aria-hidden="true"><div id="progressFill" class="progress-fill"></div></div>
+      </div>
+      <label class="care-picker">
+        <span data-text="caregiverLang">2nd label</span>
+        <select id="caregiverLang" aria-label="Caregiver language"></select>
+      </label>
+    </section>
+
+    <nav class="slot-tabs" aria-label="Time slot filter">
+      <button type="button" class="slot-tab active" data-slot="all" data-text="allSlots">All</button>
+      <button type="button" class="slot-tab" data-slot="morning">☀ <span data-text="slotMorning">Morning</span></button>
+      <button type="button" class="slot-tab" data-slot="noon">🌤 <span data-text="slotNoon">Noon</span></button>
+      <button type="button" class="slot-tab" data-slot="evening">🌆 <span data-text="slotEvening">Evening</span></button>
+      <button type="button" class="slot-tab" data-slot="bedtime">🌙 <span data-text="slotBedtime">Bedtime</span></button>
+    </nav>
+
+    <div class="action-bar" role="toolbar" aria-label="Primary actions">
+      <button id="addItemBtn" type="button" class="btn-primary">＋ <span data-text="addItem">Add dose</span></button>
+      <button id="exportCardBtn" type="button" class="btn-soft">🪪 <span data-text="exportCard">SOP Card</span></button>
+      <button id="exportIcsBtn" type="button" class="btn-soft">⏰ <span data-text="exportIcs">Alarm .ics</span></button>
+      <button id="relayQrBtn" type="button" class="btn-soft">▦ <span data-text="relayQr">Relay QR</span></button>
+      <button id="shareBtn" type="button" class="btn-soft" aria-label="Share" title="Share">↗ <span data-text="shareBtn">Share</span></button>
+    </div>
+
+    <div id="undoBar" class="undo-bar" hidden>
+      <span id="undoMsg"></span>
+      <button id="undoBtn" type="button" data-text="undo">Undo</button>
+    </div>
+
+    <section id="board" class="board" aria-live="polite"></section>
+
+    <section id="emptyState" class="empty-state" hidden>
+      <div class="empty-icon" aria-hidden="true">💊</div>
+      <h2 data-text="emptyTitle">No doses yet</h2>
+      <p data-text="emptyDesc">Snap a close-up of pills or syringe markings (auto-crops away personal info), or try the interactive sample first.</p>
+      <div class="empty-actions">
+        <button id="emptyAddBtn" type="button" class="btn-primary" data-text="pickAdd">Add with Photo</button>
+        <button id="loadDemoBtn" type="button" class="btn-accent-outline" data-text="loadDemo">Try Sample</button>
+      </div>
+    </section>
+
+    <p class="privacy-foot" data-text="cardPrivacy">100% local · Zero patient name or ID stored</p>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <div id="errorBar" class="error-bar" role="alert" hidden>
+    <span data-text="errorBanner">Something went wrong locally.</span>
+    <button id="errorResetBtn" type="button" data-text="resetApp">Reset Data</button>
+  </div>
+
+  <!-- Capture / Add / Edit Dose Modal -->
+  <dialog id="editorDialog" class="sheet" aria-labelledby="editorTitle">
+    <form method="dialog" class="sheet-head">
+      <h2 id="editorTitle" data-text="addItem">Add dose</h2>
+      <button id="editorClose" type="submit" aria-label="Close">×</button>
+    </form>
+    <div class="sheet-body">
+      <div class="field-group">
+        <label class="field-label" data-text="photoLabel">Close-up photo (outer info auto-cropped)</label>
+        <div class="photo-tools">
+          <button id="camStartBtn" type="button" class="btn-soft" data-text="camStart">Live Camera</button>
+          <label class="btn-soft file-btn">
+            <span data-text="pickPhoto">Camera / Photo</span>
+            <input id="photoFile" type="file" accept="image/*" capture="environment" hidden>
+          </label>
+          <button id="samplePhotoBtn" type="button" class="btn-soft" data-text="samplePhoto">Use Sample Photo</button>
+        </div>
+        <div id="camWrap" class="cam-wrap" hidden>
+          <video id="camVideo" playsinline muted autoplay></video>
+          <div class="cam-overlay" aria-hidden="true"><div class="cam-box"></div></div>
+          <div class="cam-controls">
+            <button id="snapBtn" type="button" class="btn-primary">● Capture</button>
+            <button id="camStopBtn" type="button" class="btn-soft" data-text="camStop">Stop Camera</button>
+          </div>
+        </div>
+        <div id="cropWrap" class="crop-wrap" hidden>
+          <canvas id="cropCanvas" width="320" height="240" aria-label="Cropped preview"></canvas>
+          <p class="crop-hint" data-text="cropHint">Inner frame keeps only the pill or syringe mark. Drag on preview to blur any extra text.</p>
+          <div class="crop-sliders">
+            <label><span data-text="zoomLabel">Zoom</span><input id="zoomRange" type="range" min="100" max="260" value="142"></label>
+            <label><span data-text="panXLabel">Shift X</span><input id="panXRange" type="range" min="-50" max="50" value="0"></label>
+            <label><span data-text="panYLabel">Shift Y</span><input id="panYRange" type="range" min="-50" max="50" value="0"></label>
+          </div>
+          <div class="redact-row">
+            <button id="redactToggleBtn" type="button" class="chip-btn" aria-pressed="false" data-text="redactBrush">Blur brush</button>
+            <button id="autoMaskEdgeBtn" type="button" class="chip-btn" data-text="autoMaskEdge">Mask edges</button>
+            <button id="clearMaskBtn" type="button" class="chip-btn" data-text="clearMask">Clear blurs</button>
+            <button id="syringeGuideBtn" type="button" class="chip-btn" aria-pressed="false" data-text="syringeGuide">mL line guide</button>
+          </div>
+          <small class="privacy-tag" data-text="photoReady">Privacy-cropped preview (original photo is discarded)</small>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" data-text="slotsLabel">When to take</label>
+        <div class="check-chips" id="slotCheckGroup">
+          <button type="button" class="chip-toggle" data-edit-slot="morning" aria-pressed="true">☀ <span data-text="slotMorning">Morning</span></button>
+          <button type="button" class="chip-toggle" data-edit-slot="noon" aria-pressed="false">🌤 <span data-text="slotNoon">Noon</span></button>
+          <button type="button" class="chip-toggle" data-edit-slot="evening" aria-pressed="false">🌆 <span data-text="slotEvening">Evening</span></button>
+          <button type="button" class="chip-toggle" data-edit-slot="bedtime" aria-pressed="false">🌙 <span data-text="slotBedtime">Bedtime</span></button>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="field-group">
+          <label class="field-label" for="mealSelect" data-text="mealLabel">Meal timing</label>
+          <select id="mealSelect">
+            <option value="after" data-text="mealAfter">After meal</option>
+            <option value="before" data-text="mealBefore">Before meal</option>
+            <option value="any" data-text="mealAny">Anytime</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="typeSelect" data-text="typeLabel">Form</label>
+          <select id="typeSelect">
+            <option value="pill" data-text="typePill">Tablet</option>
+            <option value="capsule" data-text="typeCapsule">Capsule</option>
+            <option value="syringe" data-text="typeSyringe">Syringe</option>
+            <option value="liquid" data-text="typeLiquid">Liquid</option>
+            <option value="topical" data-text="typeTopical">Topical</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="doseInput" data-text="doseLabel">Dose label (no name/ID)</label>
+        <input id="doseInput" type="text" maxlength="28" autocomplete="off" placeholder="1 pill / 3.5 mL">
+        <div class="preset-row" id="dosePresets">
+          <button type="button" class="mini-chip" data-preset="½ 顆">½ 顆</button>
+          <button type="button" class="mini-chip" data-preset="1 顆">1 顆</button>
+          <button type="button" class="mini-chip" data-preset="2 顆">2 顆</button>
+          <button type="button" class="mini-chip" data-preset="2.5 mL">2.5 mL</button>
+          <button type="button" class="mini-chip" data-preset="5 mL">5 mL</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="noteInput" data-text="noteLabel">Short note (optional)</label>
+        <input id="noteInput" type="text" maxlength="40" autocomplete="off" placeholder="Warm water">
+      </div>
+
+      <div class="sheet-footer">
+        <button id="deleteItemBtn" type="button" class="btn-danger" data-text="deleteItem" hidden>Delete</button>
+        <button id="editorCancelBtn" type="button" class="btn-soft" data-text="cancel">Cancel</button>
+        <button id="saveItemBtn" type="button" class="btn-primary" data-text="saveItem">Save Dose</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- SOP Card Export Modal -->
+  <dialog id="cardDialog" class="sheet" aria-labelledby="cardTitle">
+    <form method="dialog" class="sheet-head">
+      <h2 id="cardTitle" data-text="cardTitle">Bilingual Care SOP Card</h2>
+      <button id="cardClose" type="submit" aria-label="Close">×</button>
+    </form>
+    <div class="sheet-body">
+      <p class="sheet-hint" data-text="cardHint">Includes a low-density Relay QR at bottom-right so family or caregivers can scan to sync today’s check-offs.</p>
+      <div class="sop-preview-wrap">
+        <canvas id="sopCanvas" width="1080" height="1200"></canvas>
+      </div>
+      <div class="sheet-footer">
+        <button id="shareCardBtn" type="button" class="btn-soft" data-text="shareCard">Share Card</button>
+        <button id="downloadPngBtn" type="button" class="btn-primary" data-text="downloadPng">Save PNG Card</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ICS Alarm Export Modal -->
+  <dialog id="icsDialog" class="sheet" aria-labelledby="icsTitle">
+    <form method="dialog" class="sheet-head">
+      <h2 id="icsTitle" data-text="icsTitle">Medication Alarm Calendar (.ics)</h2>
+      <button id="icsClose" type="submit" aria-label="Close">×</button>
+    </form>
+    <div class="sheet-body">
+      <p class="sheet-hint" data-text="icsHint">Creates daily repeating alarms with a 5-minute heads-up. Zero patient names or IDs.</p>
+      <div class="time-grid">
+        <label><span>☀ <span data-text="slotMorning">Morning</span></span><input id="timeMorning" type="time" value="08:00"></label>
+        <label><span>🌤 <span data-text="slotNoon">Noon</span></span><input id="timeNoon" type="time" value="12:30"></label>
+        <label><span>🌆 <span data-text="slotEvening">Evening</span></span><input id="timeEvening" type="time" value="18:00"></label>
+        <label><span>🌙 <span data-text="slotBedtime">Bedtime</span></span><input id="timeBedtime" type="time" value="21:30"></label>
+      </div>
+      <div class="sheet-footer">
+        <button id="icsCancelBtn" type="button" class="btn-soft" data-text="cancel">Cancel</button>
+        <button id="downloadIcsBtn" type="button" class="btn-primary" data-text="downloadIcs">Download .ics Alarms</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Relay QR Export / Import Modal -->
+  <dialog id="relayDialog" class="sheet" aria-labelledby="relayTitle">
+    <form method="dialog" class="sheet-head">
+      <h2 id="relayTitle" data-text="relayTitle">Single-Device QR Relay</h2>
+      <button id="relayClose" type="submit" aria-label="Close">×</button>
+    </form>
+    <div class="sheet-body">
+      <p class="sheet-hint" data-text="relayHint">Scan or import this tiny low-density QR to merge today’s check-off progress safely.</p>
+      <div class="qr-stage">
+        <canvas id="relayQrCanvas" width="280" height="280" aria-label="Low-density Relay QR Code"></canvas>
+        <div class="relay-code-box">
+          <span class="field-label" data-text="relayCodeLabel">Relay code</span>
+          <code id="relayCodeText" dir="ltr"></code>
+        </div>
+        <div class="relay-btns">
+          <button id="copyCodeBtn" type="button" class="btn-soft" data-text="copyCode">Copy Code</button>
+          <button id="copyLinkBtn" type="button" class="btn-soft" data-text="copyLink">Copy Share Link</button>
+        </div>
+      </div>
+
+      <hr class="divider">
+
+      <div class="import-stage">
+        <div class="photo-tools">
+          <button id="scanCamBtn" type="button" class="btn-soft" data-text="scanCam">Scan with Camera</button>
+          <label class="btn-soft file-btn">
+            <span data-text="uploadQrImg">Read QR from Image</span>
+            <input id="qrImageInput" type="file" accept="image/*" hidden>
+          </label>
+        </div>
+        <div id="scanWrap" class="cam-wrap" hidden>
+          <video id="scanVideo" playsinline muted autoplay></video>
+          <div class="cam-overlay" aria-hidden="true"><div class="cam-box square"></div></div>
+          <div class="cam-controls">
+            <small data-text="relayScanning">Scanning locally…</small>
+            <button id="scanStopBtn" type="button" class="btn-soft" data-text="scanStop">Stop Scan</button>
+          </div>
+        </div>
+        <label class="field-group">
+          <span class="field-label" data-text="pasteCodeLabel">Or paste Relay code</span>
+          <input id="relayPasteInput" type="text" dir="ltr" autocomplete="off" placeholder="PR1:20261225:4:1:F:AB">
+        </label>
+        <label class="field-group">
+          <span class="field-label" data-text="importModeLabel">If conflicts appear</span>
+          <select id="importModeSelect">
+            <option value="merge" data-text="modeMerge">Safe merge (OR — prevents double-dosing)</option>
+            <option value="replace" data-text="modeReplace">Replace today with QR state</option>
+          </select>
+        </label>
+        <button id="importRelayBtn" type="button" class="btn-primary full-w" data-text="importRelay">Import &amp; Merge</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Help Dialog (Standard webapp-kit layout) -->
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+    <h3 data-text="helpTitleFlow">3-Step Workflow</h3>
+    <p id="helpFlowText" data-text="helpFlow"></p>
+    <h3 data-text="helpTitlePrivacy">Privacy &amp; Safety</h3>
+    <p id="helpPrivacyText" data-text="helpPrivacy"></p>
+    <p id="helpSafetyText" data-text="helpSafety"></p>
+    <h3 data-text="helpTitlePrefs">Quick Preferences</h3>
+    <button id="clearAllBtn" type="button" class="btn-danger-outline" data-text="prefsClearBtn">Clear All Local Data</button>
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="pill-relay.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      <p class="more-apps"><a id="moreAppsLink" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">More apps by TaiOne ↗</a></p>
+    </footer>
+  </dialog>
+</body>
+</html>
