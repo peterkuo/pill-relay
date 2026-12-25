@@ -2668,4 +2668,6 @@ function detectLanguage(preferences, language) {
   return matchLanguage(primary) || 'en';
 }
 
+;(() => { const _fb = {"en":"Report issue / suggestion / wish","zh-TW":"回報問題／建議／敲碗","zh-CN":"反馈问题／建议／许愿","ja":"不具合報告・ご提案・リクエスト","ko":"문제 신고 / 제안 / 새 앱 요청","es":"Reportar problema / sugerencia / idea","pt":"Relatar problema / sugestão / ideia","fr":"Signaler un bug / suggestion / idée","de":"Problem melden / Vorschlag / Wunsch","it":"Segnala problema / suggerimento / idea","ru":"Сообщить о проблеме / идея / пожелание","tr":"Sorun bildir / öneri / yeni uygulama isteği","ar":"الإبلاغ عن مشكلة / اقتراح / أمنية","hi":"समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध","bn":"সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ","id":"Laporkan masalah / saran / ide aplikasi","vi":"Báo lỗi / góp ý / đề xuất ứng dụng","th":"แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่"}; for (const [k, v] of Object.entries(messages)) { if (v && typeof v === 'object' && !v.feedback) v.feedback = _fb[k] || _fb.en || 'Report issue / suggestion / wish'; } })();
+
 if (typeof module !== 'undefined') module.exports = { messages, CARE_LABELS, matchLanguage, detectLanguage };
