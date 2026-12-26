@@ -2,13 +2,38 @@
 
 (() => {
   const SLOTS = ['morning', 'noon', 'evening', 'bedtime'];
-  const SLOT_ICON = { morning: '☀', noon: '🌤', evening: '🌆', bedtime: '🌙' };
   const SLOT_COLOR = {
     morning: { fg: '#92400e', bg: '#fef3c7', band: '#d97706' },
     noon:    { fg: '#115e59', bg: '#ccfbf1', band: '#0f766e' },
     evening: { fg: '#1e40af', bg: '#dbeafe', band: '#1d4ed8' },
     bedtime: { fg: '#4c1d95', bg: '#ede9fe', band: '#6d28d9' }
   };
+
+  function makeSlotSvg(slot) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'ico');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const add = (tag, attrs) => {
+      const n = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      svg.appendChild(n);
+    };
+    if (slot === 'morning') {
+      add('circle', { cx: '12', cy: '12', r: '4' });
+      add('path', { d: 'M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1' });
+    } else if (slot === 'noon') {
+      add('circle', { cx: '12', cy: '12', r: '5' });
+      add('path', { d: 'M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4' });
+    } else if (slot === 'evening') {
+      add('path', { d: 'M17 18a5 5 0 0 0-10 0' });
+      add('path', { d: 'M12 9V5M4.2 10.2l1.4 1.4M1 18h22M18.4 11.6l1.4-1.4' });
+    } else {
+      add('path', { d: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z' });
+    }
+    return svg;
+  }
   const LANG_KEY = 'pill-relay.language';
   const STATE_KEY = 'pill-relay.state';
   const DEFAULT_TIMES = { morning: '08:00', noon: '12:30', evening: '18:00', bedtime: '21:30' };
@@ -129,14 +154,55 @@
   window.addEventListener('error', showErrorBar);
   window.addEventListener('unhandledrejection', showErrorBar);
 
-  // Toast helper (does not shift layout).
+  // Toast helper (Top Layer via popover="manual" so <dialog> never obscures it).
+  function hideToast() {
+    const node = el('toast');
+    if (!node) return;
+    try {
+      if (typeof node.hidePopover === 'function' && node.matches(':popover-open')) {
+        node.hidePopover();
+      }
+    } catch {}
+    node.hidden = true;
+  }
+
   function showToast(msg) {
     const node = el('toast');
     if (!node) return;
     node.textContent = msg;
     node.hidden = false;
+    try {
+      if (typeof node.showPopover === 'function') {
+        if (!node.matches(':popover-open')) node.showPopover();
+      }
+    } catch {}
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { node.hidden = true; }, 2200);
+    toastTimer = setTimeout(hideToast, 2600);
+  }
+
+  function showRelayBanner(msg) {
+    const banner = el('relayBanner');
+    const text = el('relayBannerMsg');
+    if (!banner || !text) return;
+    text.textContent = msg;
+    banner.hidden = false;
+  }
+
+  function hideRelayBanner() {
+    const banner = el('relayBanner');
+    if (banner) banner.hidden = true;
+  }
+
+  function setRelayWarnBox(warnings) {
+    const box = el('relayWarnBox');
+    if (!box) return;
+    if (warnings && warnings.length > 0) {
+      box.textContent = warnings.join('\n');
+      box.hidden = false;
+    } else {
+      box.textContent = '';
+      box.hidden = true;
+    }
   }
 
   function setUndo(label, prevMask, prevSeq, prevItems) {
@@ -242,11 +308,17 @@
     el('cardClose').setAttribute('aria-label', dict.close);
     el('icsClose').setAttribute('aria-label', dict.close);
     el('relayClose').setAttribute('aria-label', dict.close);
-    el('shareBtn').setAttribute('aria-label', t('shareBtn'));
-    el('shareBtn').title = t('shareBtn');
+    el('relayBannerClose').setAttribute('aria-label', dict.close);
     el('moreAppsLink').setAttribute('aria-label', t('otherAppsAria'));
     el('doseInput').placeholder = t('dosePlaceholder');
     el('noteInput').placeholder = t('notePlaceholder');
+    el('relayPasteInput').placeholder = t('relayCodePlaceholder');
+
+    for (const btn of document.querySelectorAll('[data-preset-key]')) {
+      const label = t(btn.dataset.presetKey);
+      btn.textContent = label;
+      btn.dataset.preset = label;
+    }
 
     for (const node of document.querySelectorAll('[data-text]')) {
       const key = node.dataset.text;
@@ -291,6 +363,7 @@
     state.caregiverLang = careSel.value;
     saveState();
     renderBoard();
+    if (el('cardDialog').open) renderSopCard();
   };
 
   // Sample realistic macro medication image generator (100% local, zero camera needed).
@@ -515,7 +588,11 @@
     const board = el('board');
     board.replaceChildren();
     const empty = el('emptyState');
-    if (state.items.length === 0) {
+    const hasItems = state.items.length > 0;
+    el('statusStrip').hidden = !hasItems;
+    el('slotTabs').hidden = !hasItems;
+    el('actionBar').hidden = !hasItems;
+    if (!hasItems) {
       empty.hidden = false;
       board.hidden = true;
       return;
@@ -539,7 +616,8 @@
       head.className = 'slot-header ' + slot;
       const titleSpan = document.createElement('span');
       const mainLabel = p1[slot] || t('slot' + slot[0].toUpperCase() + slot.slice(1));
-      titleSpan.textContent = `${SLOT_ICON[slot]} ${mainLabel}` + (showDual ? ` / ${p2[slot]}` : '');
+      titleSpan.appendChild(makeSlotSvg(slot));
+      titleSpan.appendChild(document.createTextNode(mainLabel + (showDual ? ` / ${p2[slot]}` : '')));
       const meta = document.createElement('small');
       const slotDone = entries.filter(o => (state.mask >> o.bit) & 1).length;
       meta.textContent = `${state.slotTimes[slot]} · ${slotDone}/${entries.length}`;
@@ -755,6 +833,7 @@
     blurStrokes = [];
     redactMode = false;
     el('redactToggleBtn').setAttribute('aria-pressed', 'false');
+    el('cropCanvas').classList.remove('is-redacting', 'is-dragging');
     if (editingId) {
       const it = state.items.find(x => x.id === editingId);
       if (!it) return;
@@ -776,7 +855,7 @@
       editorSlots = new Set([filterSlot === 'all' ? 'morning' : filterSlot]);
       el('mealSelect').value = 'after';
       el('typeSelect').value = 'pill';
-      el('doseInput').value = '1 顆';
+      el('doseInput').value = t('presetOneTab');
       el('noteInput').value = '';
       syringeGuide = false;
       el('syringeGuideBtn').setAttribute('aria-pressed', 'false');
@@ -787,8 +866,14 @@
     el('editorDialog').showModal();
   }
 
-  // Paint blur strokes directly on cropCanvas when redact brush is enabled.
+  // Paint blur strokes (when redact brush is on) or drag directly to pan crop framing.
   const cropCanvas = el('cropCanvas');
+  let draggingCrop = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragBasePanX = 0;
+  let dragBasePanY = 0;
+
   function paintAt(ev) {
     if (!redactMode || !sourceImage) return;
     const rect = cropCanvas.getBoundingClientRect();
@@ -799,9 +884,42 @@
       drawCropCanvas();
     }
   }
-  cropCanvas.addEventListener('pointerdown', ev => { if (redactMode) { painting = true; paintAt(ev); } });
-  cropCanvas.addEventListener('pointermove', ev => { if (painting) paintAt(ev); });
-  window.addEventListener('pointerup', () => { painting = false; });
+  cropCanvas.addEventListener('pointerdown', ev => {
+    if (!sourceImage) return;
+    if (redactMode) {
+      painting = true;
+      paintAt(ev);
+    } else {
+      draggingCrop = true;
+      dragStartX = ev.clientX;
+      dragStartY = ev.clientY;
+      dragBasePanX = Number(el('panXRange').value);
+      dragBasePanY = Number(el('panYRange').value);
+      cropCanvas.classList.add('is-dragging');
+      try { cropCanvas.setPointerCapture(ev.pointerId); } catch {}
+    }
+  });
+  cropCanvas.addEventListener('pointermove', ev => {
+    if (painting) {
+      paintAt(ev);
+    } else if (draggingCrop && sourceImage) {
+      const rect = cropCanvas.getBoundingClientRect();
+      const dx = ev.clientX - dragStartX;
+      const dy = ev.clientY - dragStartY;
+      const nextX = Math.max(-50, Math.min(50, Math.round(dragBasePanX - (dx / Math.max(1, rect.width)) * 100)));
+      const nextY = Math.max(-50, Math.min(50, Math.round(dragBasePanY - (dy / Math.max(1, rect.height)) * 100)));
+      el('panXRange').value = String(nextX);
+      el('panYRange').value = String(nextY);
+      drawCropCanvas();
+    }
+  });
+  function stopCropPointer() {
+    painting = false;
+    draggingCrop = false;
+    cropCanvas.classList.remove('is-dragging');
+  }
+  window.addEventListener('pointerup', stopCropPointer);
+  window.addEventListener('pointercancel', stopCropPointer);
 
   el('camStartBtn').onclick = async () => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -860,6 +978,7 @@
   el('redactToggleBtn').onclick = () => {
     redactMode = !redactMode;
     el('redactToggleBtn').setAttribute('aria-pressed', String(redactMode));
+    el('cropCanvas').classList.toggle('is-redacting', redactMode);
   };
   el('autoMaskEdgeBtn').onclick = applyAutoEdgeMask;
   el('clearMaskBtn').onclick = () => { blurStrokes = []; drawCropCanvas(); };
@@ -901,7 +1020,7 @@
     drawCropCanvas();
     const cropped = el('cropCanvas').toDataURL('image/jpeg', 0.78);
     syringeGuide = prevGuide;
-    const dose = el('doseInput').value.trim() || '1 顆';
+    const dose = el('doseInput').value.trim() || t('presetOneTab');
     const note = el('noteInput').value.trim();
     const item = {
       id: editingId || ('d-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6)),
@@ -1015,15 +1134,27 @@
     ctx.fillText(`${doneCount} / ${occ.length}`, W - 153, 104);
     ctx.textAlign = 'left';
 
-    // High-contrast safety warning bar
+    // High-contrast safety warning bar (vector triangle icon, no OS emoji)
     ctx.fillStyle = '#fef2f2';
     ctx.fillRect(0, headerH, W, warnH);
     ctx.strokeStyle = '#dc2626';
     ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(0, headerH + warnH); ctx.lineTo(W, headerH + warnH); ctx.stroke();
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.moveTo(62, headerH + 22);
+    ctx.lineTo(80, headerH + 56);
+    ctx.lineTo(44, headerH + 56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('!', 62, headerH + 51);
+    ctx.textAlign = 'left';
     ctx.fillStyle = '#991b1b';
     ctx.font = 'bold 30px system-ui, "Noto Sans TC", sans-serif';
-    ctx.fillText(`⚠ ${p1.warn}${showDual ? '  |  ' + p2.warn : ''}`, 44, headerH + 52);
+    ctx.fillText(`${p1.warn}${showDual ? '  |  ' + p2.warn : ''}`, 94, headerH + 52);
 
     let y = headerH + warnH + 24;
     for (const g of groups) {
@@ -1034,9 +1165,10 @@
       ctx.fillStyle = col.band;
       ctx.beginPath(); ctx.roundRect(36, y, 16, 62, [14, 0, 0, 14]); ctx.fill();
       ctx.fillStyle = col.fg;
+      ctx.beginPath(); ctx.arc(82, y + 31, 9, 0, Math.PI * 2); ctx.fill();
       ctx.font = 'bold 34px system-ui, "Noto Sans TC", sans-serif';
-      const sLabel = `${SLOT_ICON[g.slot]}  ${p1[g.slot]}${showDual ? ' / ' + p2[g.slot] : ''}`;
-      ctx.fillText(sLabel, 72, y + 43);
+      const sLabel = `${p1[g.slot]}${showDual ? ' / ' + p2[g.slot] : ''}`;
+      ctx.fillText(sLabel, 106, y + 43);
       ctx.textAlign = 'right';
       ctx.font = 'bold 30px system-ui, sans-serif';
       ctx.fillText(state.slotTimes[g.slot], W - 64, y + 42);
@@ -1217,17 +1349,6 @@
     showToast(t('pngDownloaded'));
   }
 
-  async function shareMainLink() {
-    const url = buildShareUrl();
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: t('appName'), text: t('shareMsg'), url });
-        return;
-      } catch {}
-    }
-    copyText(url, t('copied'));
-  }
-
   // Relay QR dialog & import.
   function updateRelayDisplay() {
     const code = encodeRelayCode();
@@ -1238,6 +1359,7 @@
   function applyImportedCode(raw) {
     const parsed = parseRelayCode(raw);
     if (!parsed) {
+      setRelayWarnBox([t('relayInvalid')]);
       showToast(t('relayInvalid'));
       return false;
     }
@@ -1247,11 +1369,12 @@
     const occCount = buildOccurrences().length;
     const validBits = occCount ? ((1 << occCount) - 1) : 0;
 
+    const warnings = [];
     if (parsed.date !== state.date) {
-      showToast(t('relayDateWarn', { date: fmtDate(parsed.date) }));
+      warnings.push(t('relayDateWarn', { date: fmtDate(parsed.date) }));
     }
     if (parsed.count !== occCount && occCount > 0) {
-      showToast(t('relayMismatchWarn', { a: parsed.count, b: occCount }));
+      warnings.push(t('relayMismatchWarn', { a: parsed.count, b: occCount }));
     }
     if (mode === 'replace') state.mask = parsed.mask & validBits;
     else state.mask = (state.mask | parsed.mask) & validBits;
@@ -1263,6 +1386,14 @@
     setUndo(t('relaySuccess', { count: checkedNow }), prevMask, prevSeq, null);
     renderBoard();
     updateRelayDisplay();
+
+    // Persist safety warnings in dedicated alert containers so success toast never overwrites them.
+    setRelayWarnBox(warnings);
+    if (warnings.length > 0) {
+      showRelayBanner(warnings.join(' '));
+    } else {
+      hideRelayBanner();
+    }
     showToast(t('relaySuccess', { count: checkedNow }));
     return true;
   }
@@ -1338,10 +1469,12 @@
 
   el('relayQrBtn').onclick = () => {
     stopScanCam();
+    setRelayWarnBox([]);
     updateRelayDisplay();
     el('relayPasteInput').value = '';
     el('relayDialog').showModal();
   };
+  el('relayBannerClose').onclick = hideRelayBanner;
   el('relayDialog').addEventListener('close', stopScanCam);
   el('copyCodeBtn').onclick = () => copyText(encodeRelayCode(), t('copied'));
   el('copyLinkBtn').onclick = () => copyText(buildShareUrl(), t('copied'));
@@ -1403,7 +1536,6 @@
   };
   el('scanStopBtn').onclick = stopScanCam;
 
-  el('shareBtn').onclick = shareMainLink;
   el('undoBtn').onclick = () => {
     if (!undoSnapshot) return;
     state.mask = undoSnapshot.mask;
@@ -1419,9 +1551,14 @@
   el('help').onclick = () => el('helpDialog').showModal();
   el('clearAllBtn').onclick = () => {
     if (!window.confirm(t('clearAllConfirm'))) return;
+    const prevMask = state.mask;
+    const prevSeq = state.seq;
+    const prevItems = state.items;
     storageRemove(STATE_KEY);
     state = freshState(activeLang);
     el('helpDialog').close();
+    hideRelayBanner();
+    setUndo(t('itemDeleted'), prevMask, prevSeq, prevItems);
     renderBoard();
     showToast(t('itemDeleted'));
   };
@@ -1465,7 +1602,16 @@
     if (location.protocol !== 'file:') {
       history.replaceState(null, '', location.pathname + location.search);
     }
-    if (state.items.length > 0) applyImportedCode(raw);
+    if (state.items.length > 0) {
+      applyImportedCode(raw);
+    } else {
+      const parsed = parseRelayCode(raw);
+      if (parsed) {
+        showRelayBanner(t('relayEmptyGuide', { date: fmtDate(parsed.date), count: parsed.count }));
+      } else {
+        showToast(t('relayInvalid'));
+      }
+    }
   }
 
   translate();

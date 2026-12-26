@@ -1,13 +1,16 @@
 # 專案交接（pill-relay）
 
 ## 目標與使用情境
-- **藥格接力卡（Pill Relay）** `v001 · Beta`：給台灣跨代照護家庭與外籍看護使用的 100% 本機離線工具。
-- 3 秒流程：微距拍藥丸／針筒刻度（預設裁除個資）→ 一鍵合成雙語高對比 SOP 圖卡 PNG 與 `.ics` 鬧鐘 → 打卡後以低密度 Bitmask QR 跨機接力合併，防重複餵藥。
+- **藥格接力卡（Pill Relay）**（目前正式版 `v003`）：給台灣跨代照護家庭與外籍看護使用的 100% 本機離線工具。
+- 3 秒流程：微距拍藥丸／針筒刻度（預設裁除個資）→ 一鍵合成雙語高對比 SOP 圖卡 PNG 與行事曆鬧鐘 → 打卡後以低密度 Bitmask QR 跨機接力合併，防重複餵藥。
 
 ## 使用者已確認的偏好、專案例外及原因
-- 由 2026-12-25 相機類 30 人腦暴定案直接授權一次完成實作、驗收、`git & gh` 發布與登記清單。
-- 採 `v001 · Beta` 標記，`version.js` 維持 `v001`。
-- 分享按鈕（R053）：主工具列＋SOP 圖卡預覽視窗。
+- 由 2026-12-25 相機類 30 人腦暴定案直接授權一次完成實作、驗收、`git & gh` 發布與登記清單；已於 `v002` 畢業移除 Beta 並補齊回饋連結。
+- 2026-12-26 依 `docs/REVIEW.md` 完成 `v003` 全面修繕：
+  - **P0 安全修繕**：修復 `applyImportedCode()` 跨日／藥格數不符警語被成功 Toast 瞬間蓋掉的漏洞，改以 `#relayWarnBox` 與主頁 `#relayBanner`（`role="alert"`）持久顯示；補強 `#relay=` 網址於空白裝置的清楚引導提示；`#toast` 升級為 `popover="manual"` Top Layer（R098）；清空資料補上 6 秒 Undo（R099）。
+  - **P1 減法與手機單手優化**：移除主頁孤立 `#shareBtn`（分享集中於 `#cardDialog` 圖卡預覽與 `#relayDialog`），手機工具列改為整齊 2×2；空白狀態隱藏進度條、時段膠囊與無效工具列，只留極簡 `#emptyState`；將低頻 `#caregiverLang` 移入 `#cardDialog` 並支援即時重繪雙語圖卡。
+  - **P2 去 Emoji、去工程黑話與實拍手感**：主頁、彈窗與 SOP 圖卡全面移除系統 Emoji，替換為單色細線 inline SVG 與 Canvas 向量標記；18 語系白話化「行事曆鬧鐘／交班對進度／合併進度」與 `#dosePresets` 預設劑量；`#cropCanvas` 非塗抹模式下支援單指直接拖曳調整構圖。
+- 分享按鈕（R053）：集中於 SOP 圖卡預覽視窗（`#shareCardBtn`）與交班進度彈窗（`#copyLinkBtn`）。
 
 ## 檔案分工、資料保存、版本與快取機制
 - 核心檔案：`index.html`、`style.css`、`locales.js`（18 語系＋8 語照護副語字典）、`qr.js`（MIT 編碼）、`qr-decode.js`（純 JS 解碼）、`app.js`、`site.js`、`download.js`、`versions.js`、`sw.js`、`manifest.webmanifest`、`version.js`、`offline.html`。
@@ -32,9 +35,11 @@
 - 正式網址：`https://peterkuo.github.io/pill-relay/`
 
 ## 已測項目與結果、實機待測項目
-- `node tools/prepare-preview.mjs`：`Preview v001`，成功產出 `offline.html`。
-- `node --test tools/verify.mjs`：**19/19 通過**（18 語系完整、R034/R042、`offline.html` 單檔零外部依賴、SW 快取清單、GoatCounter 隔離、歷史版本隔離、無孤兒控制項、`directory-names.json` 18 語驗證）。
-- 無頭 Chrome（CDP）自動化 E2E 驗證通過：桌面 `1280×800` 與手機 `390×844` 無水平溢位、手機工具列按鈕皆 `≥ 44px` 且在視窗內、示範模式 4 藥格／5 時段、繁中＋印尼雙語標籤切換、打卡＋復原＋重整保留、`1080×1674` SOP 圖卡 PNG 與 JPEG(0.65) 皆成功解出 `PR1:20261225:5:3:3:80`、RFC 5545 `.ics` 產生、`PR1` 壞碼拒收與 OR 安全合併（`0b10011`）、新增針筒藥格與遮擋四邊、`offline.html` `file://` 直接開啟可用、0 `console.error`、0 `pageerror`、0 HTTP>=400。
+- `v003`（2026-12-26）驗收通過：
+  - `node tools/prepare-preview.mjs`：`Preview v003`，成功產出單檔離線 `offline.html`。
+  - `node --test tools/verify.mjs`：**19/19 通過**（18 語系完整、R034/R042、`offline.html` 單檔零外部依賴、SW 快取清單、GoatCounter 隔離、歷史版本隔離、無孤兒控制項、`directory-names.json` 18 語驗證）。
+  - `node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs pill-relay`：**0 error(s), 0 warn(s)**。
+  - `node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs pill-relay`：**5/5 gates 通過**。
 - 實機待測：iOS Safari / Android Chrome 即時鏡頭微距對焦、`capture="environment"` 拍攝、LINE 傳圖後實際相機掃描、Apple/Google 行事曆匯入 `.ics`、iPhone 頂端模糊與虛擬鍵盤遮擋。
 
 ## 已知限制與下一步

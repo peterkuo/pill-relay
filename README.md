@@ -2,7 +2,7 @@
 
 [Open Pill Relay](https://peterkuo.github.io/pill-relay/) · [All web apps by TaiOne](https://peterkuo.github.io/webApps/)
 
-**Pill Relay** (`v001 · Beta`) is a 100% local, privacy-first web app for cross-generation and caregiver medication handoffs. Snap a close-up photo of pills or syringe markings (auto-cropped to exclude outer bag headers, names, and barcodes), generate a high-contrast bilingual **SOP Card PNG** and **RFC 5545 `.ics` daily alarms**, and pass a tiny **low-density Bitmask QR** so the next family member or caregiver can merge today's check-offs on their own device without double-dosing.
+**Pill Relay** is a 100% local, privacy-first web app for cross-generation and caregiver medication handoffs. Snap a close-up photo of pills or syringe markings (auto-cropped to exclude outer bag headers, names, and barcodes), generate a high-contrast bilingual **SOP Card PNG** and **RFC 5545 `.ics` daily alarms**, and pass a tiny **low-density Bitmask QR** so the next family member or caregiver can merge today's check-offs on their own device without double-dosing.
 
 - **No upload, zero server**: Photos, notes, and schedules stay entirely in your browser (`localStorage`). Original full-resolution photos are discarded immediately after privacy cropping.
 - **No camera needed to try**: Tap **Try Sample** on the home screen to load 4 realistic illustrated doses (tablet, capsule, calibrated 3.5 mL oral syringe, and bedtime oval pill) and test every export and QR relay workflow right away.
