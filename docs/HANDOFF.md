@@ -1,7 +1,7 @@
 # 專案交接（pill-relay）
 
 ## 目標與使用情境
-- **藥格接力卡（Pill Relay）**（目前正式版 `v003`）：給台灣跨代照護家庭與外籍看護使用的 100% 本機離線工具。
+- **藥格接力卡（Pill Relay）**（目前正式版 `v004`）：給台灣跨代照護家庭與外籍看護使用的 100% 本機離線工具。
 - 3 秒流程：微距拍藥丸／針筒刻度（預設裁除個資）→ 一鍵合成雙語高對比 SOP 圖卡 PNG 與行事曆鬧鐘 → 打卡後以低密度 Bitmask QR 跨機接力合併，防重複餵藥。
 
 ## 使用者已確認的偏好、專案例外及原因
@@ -35,6 +35,10 @@
 - 正式網址：`https://peterkuo.github.io/pill-relay/`
 
 ## 已測項目與結果、實機待測項目
+- `v004`（2026-12-27 Wave 3 底線修繕）：
+  - 補齊全域 `[hidden] { display: none !important; }`（R105/R143）與 `.toast:not(:popover-open) { display: none; }`（R098/R154）。
+  - `window.prompt()` 與 `window.confirm()` 改為內嵌 `<dialog id="copyFallbackDialog">` 與 `<dialog id="confirmDialog">`（複用既有 18 語系字典鍵，無須更動 `locales.js`）；升版 `v004`、重建 `offline.html` 並封存 `history/v003.html`。
+  - 驗證結果：`verify.mjs` 19/19 PASS、`stability-lint` 0 error（2 warn）、`stability-smoke` 8/8 PASS。
 - `v003`（2026-12-26）驗收通過：
   - `node tools/prepare-preview.mjs`：`Preview v003`，成功產出單檔離線 `offline.html`。
   - `node --test tools/verify.mjs`：**19/19 通過**（18 語系完整、R034/R042、`offline.html` 單檔零外部依賴、SW 快取清單、GoatCounter 隔離、歷史版本隔離、無孤兒控制項、`directory-names.json` 18 語驗證）。

@@ -1327,7 +1327,14 @@
       await navigator.clipboard.writeText(text);
       showToast(okMsg || t('copied'));
     } catch {
-      window.prompt(t('copied'), text);
+      const dlg = el('copyFallbackDialog');
+      const input = el('copyFallbackInput');
+      if (dlg && input && typeof dlg.showModal === 'function') {
+        input.value = String(text ?? '');
+        if (!dlg.open) dlg.showModal();
+        input.focus();
+        input.select();
+      }
     }
   }
 
@@ -1549,8 +1556,30 @@
   };
 
   el('help').onclick = () => el('helpDialog').showModal();
-  el('clearAllBtn').onclick = () => {
-    if (!window.confirm(t('clearAllConfirm'))) return;
+  let confirmClearResolve = null;
+  function askClearConfirm() {
+    const dlg = el('confirmDialog');
+    if (!dlg || typeof dlg.showModal !== 'function') return Promise.resolve(false);
+    if (confirmClearResolve) {
+      const prev = confirmClearResolve;
+      confirmClearResolve = null;
+      prev(false);
+    }
+    return new Promise(resolve => {
+      confirmClearResolve = resolve;
+      dlg.onclose = () => {
+        const done = confirmClearResolve;
+        confirmClearResolve = null;
+        if (done) done(dlg.returnValue === 'ok');
+      };
+      dlg.returnValue = 'cancel';
+      dlg.showModal();
+      el('confirmCancelBtn')?.focus();
+    });
+  }
+
+  el('clearAllBtn').onclick = async () => {
+    if (!(await askClearConfirm())) return;
     const prevMask = state.mask;
     const prevSeq = state.seq;
     const prevItems = state.items;
@@ -1562,6 +1591,15 @@
     renderBoard();
     showToast(t('itemDeleted'));
   };
+  el('confirmCancelBtn').onclick = () => el('confirmDialog').close('cancel');
+  el('confirmOkBtn').onclick = () => el('confirmDialog').close('ok');
+  el('confirmDialog').addEventListener('click', ev => {
+    if (ev.target === el('confirmDialog')) el('confirmDialog').close('cancel');
+  });
+  el('copyFallbackDoneBtn').onclick = () => el('copyFallbackDialog').close();
+  el('copyFallbackDialog').addEventListener('click', ev => {
+    if (ev.target === el('copyFallbackDialog')) el('copyFallbackDialog').close();
+  });
   el('errorResetBtn').onclick = () => {
     storageRemove(STATE_KEY);
     state = freshState(activeLang);

@@ -37,6 +37,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
@@ -557,6 +558,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
 .toast[hidden] { display: none; }
+.toast:not(:popover-open) { display: none; }
 .toast:popover-open { display: block; }
 
 .error-bar {

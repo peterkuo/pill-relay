@@ -51,6 +51,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
@@ -571,6 +572,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
 .toast[hidden] { display: none; }
+.toast:not(:popover-open) { display: none; }
 .toast:popover-open { display: block; }
 
 .error-bar {
@@ -1164,8 +1166,31 @@ SOFTWARE.</pre></details>
       <p class="more-apps"><a id="moreAppsLink" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">More apps by TaiOne ↗</a></p>
     </footer>
   </dialog>
+
+  <dialog id="confirmDialog" class="sheet" aria-labelledby="confirmTitle">
+    <form method="dialog" class="sheet-head">
+      <h2 id="confirmTitle" data-text="helpClearAll">Clear all doses &amp; reset</h2>
+      <button id="confirmCloseBtn" value="cancel" aria-label="Close">×</button>
+    </form>
+    <p id="confirmMessage" data-text="clearAllConfirm">Remove all saved doses and today’s check-offs from this device?</p>
+    <div class="sheet-footer">
+      <button id="confirmCancelBtn" type="button" class="btn-soft" data-text="cancel">Cancel</button>
+      <button id="confirmOkBtn" type="button" class="btn-danger" data-text="clear">Clear</button>
+    </div>
+  </dialog>
+
+  <dialog id="copyFallbackDialog" class="sheet" aria-labelledby="copyFallbackTitle">
+    <form method="dialog" class="sheet-head">
+      <h2 id="copyFallbackTitle" data-text="copyCode">Copy Code</h2>
+      <button id="copyFallbackCloseBtn" value="cancel" aria-label="Close">×</button>
+    </form>
+    <input id="copyFallbackInput" type="text" readonly dir="ltr" aria-label="Copy text" style="width:100%">
+    <div class="sheet-footer">
+      <button id="copyFallbackDoneBtn" type="button" class="btn-primary" data-text="close">Close</button>
+    </div>
+  </dialog>
 <script>
-const RELEASE = 'v003';
+const RELEASE = 'v004';
 </script>
 <script>
 'use strict';
@@ -7041,7 +7066,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { QrEncode
       await navigator.clipboard.writeText(text);
       showToast(okMsg || t('copied'));
     } catch {
-      window.prompt(t('copied'), text);
+      const dlg = el('copyFallbackDialog');
+      const input = el('copyFallbackInput');
+      if (dlg && input && typeof dlg.showModal === 'function') {
+        input.value = String(text ?? '');
+        if (!dlg.open) dlg.showModal();
+        input.focus();
+        input.select();
+      }
     }
   }
 
@@ -7263,8 +7295,30 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { QrEncode
   };
 
   el('help').onclick = () => el('helpDialog').showModal();
-  el('clearAllBtn').onclick = () => {
-    if (!window.confirm(t('clearAllConfirm'))) return;
+  let confirmClearResolve = null;
+  function askClearConfirm() {
+    const dlg = el('confirmDialog');
+    if (!dlg || typeof dlg.showModal !== 'function') return Promise.resolve(false);
+    if (confirmClearResolve) {
+      const prev = confirmClearResolve;
+      confirmClearResolve = null;
+      prev(false);
+    }
+    return new Promise(resolve => {
+      confirmClearResolve = resolve;
+      dlg.onclose = () => {
+        const done = confirmClearResolve;
+        confirmClearResolve = null;
+        if (done) done(dlg.returnValue === 'ok');
+      };
+      dlg.returnValue = 'cancel';
+      dlg.showModal();
+      el('confirmCancelBtn')?.focus();
+    });
+  }
+
+  el('clearAllBtn').onclick = async () => {
+    if (!(await askClearConfirm())) return;
     const prevMask = state.mask;
     const prevSeq = state.seq;
     const prevItems = state.items;
@@ -7276,6 +7330,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { QrEncode
     renderBoard();
     showToast(t('itemDeleted'));
   };
+  el('confirmCancelBtn').onclick = () => el('confirmDialog').close('cancel');
+  el('confirmOkBtn').onclick = () => el('confirmDialog').close('ok');
+  el('confirmDialog').addEventListener('click', ev => {
+    if (ev.target === el('confirmDialog')) el('confirmDialog').close('cancel');
+  });
+  el('copyFallbackDoneBtn').onclick = () => el('copyFallbackDialog').close();
+  el('copyFallbackDialog').addEventListener('click', ev => {
+    if (ev.target === el('copyFallbackDialog')) el('copyFallbackDialog').close();
+  });
   el('errorResetBtn').onclick = () => {
     storageRemove(STATE_KEY);
     state = freshState(activeLang);

@@ -334,5 +334,28 @@
       <p class="more-apps"><a id="moreAppsLink" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">More apps by TaiOne ↗</a></p>
     </footer>
   </dialog>
+
+  <dialog id="confirmDialog" class="sheet" aria-labelledby="confirmTitle">
+    <form method="dialog" class="sheet-head">
+      <h2 id="confirmTitle" data-text="helpClearAll">Clear all doses &amp; reset</h2>
+      <button id="confirmCloseBtn" value="cancel" aria-label="Close">×</button>
+    </form>
+    <p id="confirmMessage" data-text="clearAllConfirm">Remove all saved doses and today’s check-offs from this device?</p>
+    <div class="sheet-footer">
+      <button id="confirmCancelBtn" type="button" class="btn-soft" data-text="cancel">Cancel</button>
+      <button id="confirmOkBtn" type="button" class="btn-danger" data-text="clear">Clear</button>
+    </div>
+  </dialog>
+
+  <dialog id="copyFallbackDialog" class="sheet" aria-labelledby="copyFallbackTitle">
+    <form method="dialog" class="sheet-head">
+      <h2 id="copyFallbackTitle" data-text="copyCode">Copy Code</h2>
+      <button id="copyFallbackCloseBtn" value="cancel" aria-label="Close">×</button>
+    </form>
+    <input id="copyFallbackInput" type="text" readonly dir="ltr" aria-label="Copy text" style="width:100%">
+    <div class="sheet-footer">
+      <button id="copyFallbackDoneBtn" type="button" class="btn-primary" data-text="close">Close</button>
+    </div>
+  </dialog>
 </body>
 </html>
